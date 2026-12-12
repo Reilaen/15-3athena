@@ -6,37 +6,71 @@
 //
 // Type:
 //    0: New
-//    1: Hot
-//    2: Limited
-//    3: Rental
-//    4: Permanent
-//    5: Scroll
-//    6: Usable
+//    1: Popular
+//    2: Limited Sale
+//    3: Rental Equipment
+//    4: Permanent Equipment
+//    5: Scrolls
+//    6: Usable/Consumables
 //    7: Other
 //
 // Price:
 //    Item cost, in cash points (#CASHPOINTS).
 
 //#0 New
-//0,531,250
 
 //#1 Popular
-//1,513,100
 
-//#2 Limited
-//2,533,250
+//#2 Limited Sale
 
-//#3 Rental
-//3,515,100
+//#3 Rental Equipment
 
-//#4 Permanent
-//4,510,250
+//#4 Permanent Equipment
+4,2576,125 // Heroic Backpack
+4,18844,150 // Blue Poring Bubble
+4,2966,225 // RWC 2012 Ring
+4,2968,225 // RWC 2012 Pendant
+4,2589,250 // Fallen Angel Wings
+4,20724,250 // Love Dad Wings
+4,28594,250 // Temporal Ring
+4,5897,250 // Ascendant Crown
+4,5898,250 // Autumn Headband
+4,5899,250 // Black Ribbon
+4,5900,250 // Divine Guard Hat
+4,5901,250 // Focus Beret
+4,5902,250 // Harvester Hat
+4,5903,250 // Dead Man Bandana
+4,5904,250 // Very Normal Hat
+4,5905,250 // Lyrica Hat
+4,5906,250 // Oni Horns
+4,5907,250 // Sea Captain Hat
+4,18791,250 // Shrine Maiden Hat
+4,18793,250 // Magician's Night Cap
+4,18794,250 // Ordinary Black Magician Hat
+4,18795,250 // Night Sparrow Hat
 
-//#5 Scroll
-//5,501,100
+//#5 Scrolls
 
-//#6 Usable
-//6,501,100
+//#6 Usable/Consumables
+6,6665,25 // RWC Enchant Reset Ticket
+6,12210,50 // Bubble Gum
+6,12208,50 // Battle Manual
+6,14592,50 // Job Manual
+6,6286,50 // Gym Pass
+
+6,7620,25 // Enriched Oridecon
+6,7619,25 // Enriched Elunium
+6,6240,25 // HD Oridecon
+6,6241,25 // HD Elunium
+6,6226,25 // HD Bradium
+6,6225,25 // HD Carnium
+
+6,13611,100 // Enriched Oridecon Box 5
+6,13610,100 // Enriched Elunium Box 5
+6,16393,100 // HD Oridecon Box 5
+6,16395,100 // HD Elunium  Box 5
+6,16258,100  // HD Bradium Box 5
+6,16259,100 // HD Carnium Box 5
+6,6635,250 // Blacksmith Blessing
 
 //#7 Other
-//7,909,400
