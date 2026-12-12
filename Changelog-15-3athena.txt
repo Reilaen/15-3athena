@@ -5,6 +5,81 @@
 // 		- Details.
 //			--More Details.
 //========================================
+11/18/2026
+	r608 [15peaces]
+		*Fixed the new char select packets.
+			-The char select is now working with 20190530 client, basic support for logging in & entering map server is done.
+		*Some cleaning in item database.
+		*Updated card trader points for Old Card Album
+			-The menu option to exchange points for an Old Card Album indicates 50 points, but the actual code and the introductory dialogue states 100 points.
+
+11/15/2026
+	r607 [15peaces]
+		*Changed some more Eden Group items to fit pre-renewal calculations.
+
+11/09/2026
+	r606 [15peaces]
+		*Corrected Umbala_Spirit trading restrictions based on pre-renewal.
+		*Changed some Eden Group items to fit pre-renewal calculations.
+
+11/04/2026
+	r605 [15peaces]
+		*Removed two outdated permanent spawns on splendide field.
+		*Some cleaning in item database.
+		*Fixed an underflow crash in itemdb_package_item function.
+		*Updated & rebalanced RK_STONEHARDSKIN.
+			-The renewal def/mdef bonusses are now divided by 8 instead of 10.
+		*Updated RK_VITALITYACTIVATION to latest official version.
+
+11/01/2026
+	r604 [15peaces]
+		*Updated RK_GIANTGROWTH duration.
+		*Fixed a crash in itemdb_package_item function.
+		*Some item updates
+			-Added Night_Sparrow_Hat bonus script.
+				--Thanks to @Reilaen
+			-Some cleaning in item database.
+			-Fixed Battle_Hook item type.
+
+10/25/2026
+	r603 [15peaces]
+		*Updated RA_ARROWSTORM & RA_AIMEDBOLT skills to latest official versions.
+		*Updated RK_MILLENNIUMSHIELD rune to latest official version.
+			-Rewrite & simlified shieldball system.
+			-Now stores the shieldballs in val2 of the status.
+			-However, this removes the @shieldball command (for now)
+
+10/19/2026
+	r602 [15peaces]
+		*Updated LG_REFLECTDAMAGE skill to latest official version.
+		*Added some missing headgears.
+	
+10/14/2026
+	r601 [15peaces]
+		*Changed some monsters to fit pre-renewal caclulations.
+		*Fixed SC_ITEMBOOST increase % message.
+		*Added support for latest hat effects.
+		*Added some new items.
+			-Note: HAT_EF_AURA_OF_GHOST_S is not supported by our latest supported client by default...
+
+10/04/2026
+	r600 [15peaces]
+		*Changed some monsters to fit pre-renewal caclulations.
+		*Fixed Bar Cookie Of Intelligence effect & balanced it for pre-renewal.
+		*Fixed some item effects.
+
+09/28/2026
+	r599 [15peaces]
+		*Some fixes, thanks to @Reilaen
+			-Fixed Mecha Spider not having the correct mode.
+			-Added the PACKET_ZC_SE_PC_BUY_CASHITEM_RESULT packet to the packet db.
+				--Also added support for Kafrapoints.
+			-Fixed a bug that lead to instance duplicates not being found, if the source NPC's name was too long.
+			-Fixed cloakoffnpc/cloakonnpc to work as it is supposed to do officially.
+		*Some item updates.
+			-Removed some duplicate items.
+			-Added the combo script of Kind Heart and Hurt Mind.
+
 09/23/2026
 	r598 [15peaces]
 		*Fixed pc_get_skillcooldown to respect the configuration and specific state induced cooldown changes directly.

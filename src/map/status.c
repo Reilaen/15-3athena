@@ -551,6 +551,7 @@ void initChangeTables(void)
 	add_sc( RK_DRAGONBREATH			, SC_BURNING			);
 	add_sc( RK_DRAGONHOWLING		, SC_FEAR				);
 	set_sc( RK_CRUSHSTRIKE			, SC_CRUSHSTRIKE		, SI_CRUSHSTRIKE		, SCB_NONE );
+	set_sc( RK_MILLENNIUMSHIELD		, SC_MILLENNIUMSHIELD	, SI_MILLENNIUMSHIELD	, SCB_NONE);
 	set_sc( RK_REFRESH				, SC_REFRESH			, SI_REFRESH			, SCB_NONE );
 	set_sc( RK_GIANTGROWTH			, SC_GIANTGROWTH		, SI_GIANTGROWTH		, SCB_STR );
 	set_sc( RK_STONEHARDSKIN		, SC_STONEHARDSKIN		, SI_STONEHARDSKIN		, SCB_DEF | SCB_MDEF);
@@ -1616,16 +1617,6 @@ int status_damage(struct block_list *src,struct block_list *target,int64 dhp, in
 	sc = status_get_sc(target);
 	if( hp && battle_config.invincible_nodamage && src && sc && sc->data[SC_INVINCIBLE] && !sc->data[SC_INVINCIBLEOFF] )
 		hp = 1;
-
-	if( hp && flag&32 ){
-		if( sc && sc->data[SC_LG_REFLECTDAMAGE] ){
-			int64 thp = (int64)hp;
-			int64 rdamage = battle_calc_return_damage(src,target,&thp,BF_SHORT,0,1);
-			hp = (int)cap_value(thp, INT32_MIN, INT32_MAX);
-			if( src != target )
-				map_foreachinrange(battle_damage_area,target,skill_get_splash(LG_REFLECTDAMAGE,1),BL_CHAR,gettick(),target,status_get_amotion(src),status_get_dmotion(src),rdamage,status->race);
-		}
-	}
 
 	if( hp && !(flag&1) ) {
 		if( sc ) {
@@ -4314,12 +4305,15 @@ int status_calc_npc_(struct npc_data *nd, enum e_status_calc_opt opt)
 void status_calc_regen(struct block_list *bl, struct status_data *status, struct regen_data *regen)
 {
 	struct map_session_data *sd;
+	struct status_change* sc;
 	int val, skill;
 
 	if( !(bl->type&BL_REGEN) || !regen )
 		return;
 
 	sd = BL_CAST(BL_PC,bl);
+	sc = status_get_sc(bl);
+
 	val = 1 + (status->vit/5) + (status->max_hp/200);
 
 	if( sd && sd->hprecov_rate != 100 )
@@ -4368,6 +4362,11 @@ void status_calc_regen(struct block_list *bl, struct status_data *status, struct
 				val += skill * 3 + skill * status->max_sp / 500;
 			if ((skill = pc_checkskill(sd, WM_LESSON)) > 0)
 				val += skill * 3 + skill * status->max_sp / 500;
+
+			if (sc != NULL) {
+				if (sc->data[SC_ANCILLA])
+					val += sc->data[SC_ANCILLA]->val3 / 100;
+			}
 			sregen->sp = cap_value(val, 0, SHRT_MAX);
 		}
 
@@ -4469,7 +4468,6 @@ void status_calc_regen_rate(struct block_list *bl, struct regen_data *regen, str
 			bl->type == BL_PC && (((TBL_PC*)bl)->class_&MAPID_UPPERMASK) == MAPID_MONK &&
 			(sc->data[SC_EXTREMITYFIST] || (sc->data[SC_EXPLOSIONSPIRITS] && (!sc->data[SC_SPIRIT] || sc->data[SC_SPIRIT]->val2 != SL_MONK)))
 			)
-		|| sc->data[SC_VITALITYACTIVATION]
 		|| sc->data[SC_OBLIVIONCURSE]
 	)	//No natural SP regen
 		regen->flag &=~RGN_SP;
@@ -6118,7 +6116,7 @@ static signed char status_calc_def(struct block_list *bl, struct status_change *
 	if(sc->data[SC_DEFENCE])	//[orn]
 		def += sc->data[SC_DEFENCE]->val2;
 	if (sc->data[SC_STONEHARDSKIN])
-		def += sc->data[SC_STONEHARDSKIN]->val2;
+		def += sc->data[SC_STONEHARDSKIN]->val1;
 	if (sc->data[SC_PRESTIGE])
 		def += sc->data[SC_PRESTIGE]->val2;
 	if( sc->data[SC_BANDING] && sc->data[SC_BANDING]->val2 > 1 )//DEF formula divided by 10 to balance it for us on pre_renewal mechanics. [Rytech]
@@ -6282,7 +6280,7 @@ static signed char status_calc_mdef(struct block_list *bl, struct status_change 
 	if (sc->data[SC_CONCENTRATION])
 		mdef += 1; //Skill info says it adds a fixed 1 Mdef point.
 	if (sc->data[SC_STONEHARDSKIN])
-		mdef += sc->data[SC_STONEHARDSKIN]->val2;
+		mdef += sc->data[SC_STONEHARDSKIN]->val1;
 	if (sc->data[SC_EARTH_INSIGNIA] && sc->data[SC_EARTH_INSIGNIA]->val1 == 3)
 		mdef += 5;
 	if (sc->data[SC_SOULGOLEM])
@@ -9226,7 +9224,7 @@ int status_change_start(struct block_list* src, struct block_list* bl,enum sc_ty
 		case SC_READYCOUNTER:
 		case SC_READYTURN:
 		case SC_DODGE:
-		case SC_MILLENNIUMSHIELD:
+		//case SC_MILLENNIUMSHIELD:
 		case SC_SPRITEMABLE:
 		case SC_SOULATTACK:
 		case SC_ALL_RIDING:
@@ -9708,6 +9706,9 @@ int status_change_start(struct block_list* src, struct block_list* bl,enum sc_ty
 			if (val1 < 0)
 				val1 = 0;
 			break;
+		case SC_ITEMBOOST:
+			val_flag |= 1;
+			break;
 		case SC_INCFLEE2:
 		case SC_INCCRI:
 			val2 = val1*10; //Actual boost (since 100% = 1000)
@@ -9785,11 +9786,21 @@ int status_change_start(struct block_list* src, struct block_list* bl,enum sc_ty
 				status_heal(bl,status_get_max_hp(bl) * 25 / 100,0,1);
 			}
 			break;
+		case SC_MILLENNIUMSHIELD:
+		{
+			int8 chance = rnd() % 100;
+
+			val2 = ((chance < 20) ? 4 : (chance < 50) ? 3 : 2); // Shield count
+			val3 = 1000; // Shield HP
+			clif_millenniumshield(bl, val2);
+		}
+		break;
 		case SC_STONEHARDSKIN:
-			// Final DEF/MDEF increase divided by 10 since were using classic (pre-renewal) mechanics. [Rytech]
-			val2 = val2 / 4 / 10;// DEF/MDEF Increase
-			val3 = 20 * status_get_hp(bl) / 100;// Stone Skin HP
-			status_zap(bl, val3, 0);
+			if (!status_charge(bl, status->hp / 5, 0)) // 20% of HP
+				return false;
+			// Final DEF/MDEF increase divided by 8 (10 is to much...) since were using classic (pre-renewal) mechanics. [15peaces]
+			if (sd)
+				val1 = (sd->status.job_level * pc_checkskill(sd, RK_RUNEMASTERY) / 4)/8; // DEF/MDEF Increase
 			break;
 		case SC_FIGHTINGSPIRIT:
 			val_flag |= 1 | 2;
@@ -10111,10 +10122,9 @@ int status_change_start(struct block_list* src, struct block_list* bl,enum sc_ty
 			}
 			break;
 		case SC_LG_REFLECTDAMAGE:
-			val2 = 15 + 5 * val1;//Reflect Amount
-			val3 = 25 + 5 * val1; //Number of Reflects
-			val4 = tick/ 10000;
-			tick_time = 10000;
+			val2 = 10 * val1; // Reflect reduction amount
+			val4 = tick / 1000; // Number of SP cycles (duration)
+			tick_time = 1000; // [GodLesZ] tick time
 			break;
 		case SC_FORCEOFVANGUARD:// This is not the official way to handle it but I think we should use it. [pakpil]
 			val2 = 8 + 12 * val1;//Chance Of Getting A Rage Counter
@@ -11087,7 +11097,7 @@ int status_change_start(struct block_list* src, struct block_list* bl,enum sc_ty
 		calc_flag&=~SCB_BODY;
 	}*/
 
-	if (!(flag & 16) && !(flag & 4 && StatusDisplayType[type]))
+	if (!(flag&SCSTART_NOICON) && !(flag&SCSTART_LOADED && StatusDisplayType[type]))
 		clif_status_change(bl, StatusIconChangeTable[type], 1, tick, (val_flag & 1) ? val1 : 1, (val_flag & 2) ? val2 : 0, (val_flag & 4) ? val3 : 0);
 
 	/**
@@ -11824,6 +11834,9 @@ int status_change_end_(struct block_list* bl, enum sc_type type, int tid)
 		case SC_ACTIVE_MONSTER_TRANSFORM:
 			if (sce->val2)
 				status_change_end(bl, (sc_type)sce->val2, INVALID_TIMER);
+			break;
+		case SC_MILLENNIUMSHIELD:
+			clif_millenniumshield(bl, 0);
 			break;
 		case SC_HALLUCINATIONWALK:
 			sc_start(bl,SC_HALLUCINATIONWALK_POSTDELAY,100,sce->val1,skill_get_time2(GC_HALLUCINATIONWALK,sce->val1));
@@ -12936,10 +12949,10 @@ int status_change_timer(int tid, int64 tick, int id, intptr_t data)
 		break;
 
 	case SC_LG_REFLECTDAMAGE:
-		if( --(sce->val4) > 0 ) {
-			if (!status_charge(bl, 0, 20 + 10 * sce->val1))
+		if (--(sce->val4) > 0) {
+			if (!status_charge(bl, 0, 10))
 				break;
-			sc_timer_next(10000 + tick, status_change_timer, bl->id, data);
+			sc_timer_next(1000 + tick, status_change_timer, bl->id, data);
 			return 0;
 		}
 		break;

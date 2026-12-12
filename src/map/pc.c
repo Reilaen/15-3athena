@@ -242,7 +242,7 @@ void pc_delspiritball(struct map_session_data *sd,int count,int type)
 		clif_spiritball(sd);
 }
 
-static int pc_shieldball_timer(int tid, int64 tick, int id, intptr data)
+/*static int pc_shieldball_timer(int tid, int64 tick, int id, intptr data)
 {
 	struct map_session_data *sd;
 	int i;
@@ -274,9 +274,9 @@ static int pc_shieldball_timer(int tid, int64 tick, int id, intptr data)
 	clif_millenniumshield(&sd->bl, sd->shieldball);
 
 	return 0;
-}
+}*/
 
-int pc_addshieldball(struct map_session_data *sd,int interval,int max, int shield_health)
+/*int pc_addshieldball(struct map_session_data* sd, int interval, int max, int shield_health)
 {
 	int tid, i;
 
@@ -311,9 +311,9 @@ int pc_addshieldball(struct map_session_data *sd,int interval,int max, int shiel
 	clif_millenniumshield(&sd->bl, sd->shieldball);
 
 	return 0;
-}
+}/*
 
-int pc_delshieldball(struct map_session_data *sd,int count,int type)
+/*int pc_delshieldball(struct map_session_data* sd, int count, int type)
 {
 	int i;
 
@@ -354,7 +354,7 @@ int pc_delshieldball(struct map_session_data *sd,int count,int type)
 		clif_millenniumshield(&sd->bl, sd->shieldball);
 
 	return 0;
-}
+}*/
 
 static int pc_rageball_timer(int tid, int64 tick, int id, intptr data)
 {
@@ -4461,14 +4461,16 @@ int pc_getzeny(struct map_session_data *sd, int zeny, enum e_log_pick_type type,
  * Cash Shop
  *------------------------------------------*/
 
-int pc_paycash(struct map_session_data *sd, int price, int points, e_log_pick_type type)
+int pc_paycash(struct map_session_data *sd, int price, int points, const e_log_pick_type type)
 {
-	int cash;
 	nullpo_retr(-1, sd);
 
-	points = cap_value(points, 0, MAX_ZENY); //prevent command UB
+	points = cap_value(points, 0, MAX_KAFRAPOINT); //prevent command UB
+	if (points > price) {
+		points = price;
+	}
 
-	cash = price - points;
+	const int cash = price - points;
 
 	if (sd->cashPoints < cash || sd->kafraPoints < points)
 	{
@@ -4503,15 +4505,15 @@ int pc_getcash(struct map_session_data *sd, int cash, int points, e_log_pick_typ
 	char output[128];
 	nullpo_retr(-1, sd);
 
-	cash = cap_value(cash, 0, MAX_ZENY); //prevent command UB
-	points = cap_value(points, 0, MAX_ZENY); //prevent command UB
+	cash = cap_value(cash, 0, MAX_CASHPOINT); //prevent command UB
+	points = cap_value(points, 0, MAX_KAFRAPOINT); //prevent command UB
 
 	if (cash > 0)
 	{
-		if (cash > MAX_ZENY - sd->cashPoints)
+		if (cash > MAX_CASHPOINT - sd->cashPoints)
 		{
 			ShowWarning("pc_getcash: Cash point overflow (cash=%d, have cash=%d, account_id=%d, char_id=%d).\n", cash, sd->cashPoints, sd->status.account_id, sd->status.char_id);
-			cash = MAX_ZENY - sd->cashPoints;
+			cash = MAX_CASHPOINT - sd->cashPoints;
 		}
 
 		pc_setaccountreg(sd, "#CASHPOINTS", sd->cashPoints + cash);
@@ -4528,10 +4530,10 @@ int pc_getcash(struct map_session_data *sd, int cash, int points, e_log_pick_typ
 
 	if (points > 0)
 	{
-		if (points > MAX_ZENY - sd->kafraPoints)
+		if (points > MAX_KAFRAPOINT - sd->kafraPoints)
 		{
 			ShowWarning("pc_getcash: Kafra point overflow (points=%d, have points=%d, account_id=%d, char_id=%d).\n", points, sd->kafraPoints, sd->status.account_id, sd->status.char_id);
-			points = MAX_ZENY - sd->kafraPoints;
+			points = MAX_KAFRAPOINT - sd->kafraPoints;
 		}
 
 		pc_setaccountreg(sd, "#KAFRAPOINTS", sd->kafraPoints + points);
@@ -8297,8 +8299,8 @@ int pc_dead(struct map_session_data *sd,struct block_list *src)
 	if (sd->spiritball != 0)
 		pc_delspiritball(sd,sd->spiritball,0);
 
-	if (sd->shieldball != 0)
-		pc_delshieldball(sd, sd->shieldball, 0);
+	//if (sd->shieldball != 0)
+	//	pc_delshieldball(sd, sd->shieldball, 0);
 
 	if (sd->rageball != 0)
 		pc_delrageball(sd, sd->rageball, 0);
@@ -8962,16 +8964,16 @@ bool pc_setparam(struct map_session_data *sd,int64 type,int64 val64)
 		if (val < 0)
 			return false;
 		if (!sd->state.connect_new)
-			log_cash(sd, LOG_TYPE_SCRIPT, LOG_CASH_TYPE_CASH, -(sd->cashPoints - cap_value(val, 0, MAX_ZENY)));
-		sd->cashPoints = cap_value(val, 0, MAX_ZENY);
+			log_cash(sd, LOG_TYPE_SCRIPT, LOG_CASH_TYPE_CASH, -(sd->cashPoints - cap_value(val, 0, MAX_CASHPOINT)));
+		sd->cashPoints = cap_value(val, 0, MAX_CASHPOINT);
 		pc_setaccountreg(sd, "#CASHPOINTS", sd->cashPoints);
 		return true;
 	case SP_KAFRAPOINTS:
 		if (val < 0)
 			return false;
 		if (!sd->state.connect_new)
-			log_cash(sd, LOG_TYPE_SCRIPT, LOG_CASH_TYPE_KAFRA, -(sd->kafraPoints - cap_value(val, 0, MAX_ZENY)));
-		sd->kafraPoints = cap_value(val, 0, MAX_ZENY);
+			log_cash(sd, LOG_TYPE_SCRIPT, LOG_CASH_TYPE_KAFRA, -(sd->kafraPoints - cap_value(val, 0, MAX_KAFRAPOINT)));
+		sd->kafraPoints = cap_value(val, 0, MAX_KAFRAPOINT);
 		pc_setaccountreg(sd, "#KAFRAPOINTS", sd->kafraPoints);
 		return true;
 	case SP_PCDIECOUNTER:
@@ -9082,13 +9084,9 @@ int pc_itemheal(struct map_session_data *sd, t_itemid itemid, int hp,int sp)
 			sp = tmp;
 	}
 
-	if( sd->sc.data[SC_ANCILLA] )
-		sp += sp * sd->sc.data[SC_ANCILLA]->val3 / 100;// 30% Increase on SP recovery
-
 	if( sd->sc.data[SC_VITALITYACTIVATION] )
 	{
-		hp += hp * 50 / 100;// 50% Increase on HP recovery
-		sp -= sp * 50 / 100;// 50% Decrease on SP recovery
+		hp += hp / 2; // 1.5 times
 	}
 
 	// Critical Wound and Death Hurt stacks with each other.
@@ -12512,7 +12510,7 @@ void do_init_pc(void)
 	add_timer_func_list(pc_calc_pvprank_timer, "pc_calc_pvprank_timer");
 	add_timer_func_list(pc_autosave, "pc_autosave");
 	add_timer_func_list(pc_spiritball_timer, "pc_spiritball_timer");
-	add_timer_func_list(pc_shieldball_timer, "pc_shieldball_timer");
+	//add_timer_func_list(pc_shieldball_timer, "pc_shieldball_timer");
 	add_timer_func_list(pc_rageball_timer, "pc_rageball_timer");
 	add_timer_func_list(pc_charmball_timer, "pc_spiritball_attribute_timer");
 	add_timer_func_list(pc_soulball_timer, "pc_soulball_timer");

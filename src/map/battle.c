@@ -1038,6 +1038,22 @@ int64 battle_calc_damage(struct block_list *src,struct block_list *bl,struct Dam
 			}
 		}
 
+		if ((sce = sc->data[SC_MILLENNIUMSHIELD]) && sce->val2 > 0 && damage > 0) {
+			sce->val3 -= (int)cap_value(damage, INT_MIN, INT_MAX); // absorb damage
+			d->dmg_lv = ATK_BLOCK;
+			if (sce->val3 <= 0) { // Shield Down
+				sce->val2--;
+				if (sce->val2 > 0) {
+					clif_millenniumshield(bl, sce->val2);
+					sce->val3 = 1000; // Next shield
+				}
+				else
+					status_change_end(bl, SC_MILLENNIUMSHIELD, INVALID_TIMER); // All shields down
+				status_change_start(src, bl, SC_STUN, 10000, 0, 0, 0, 0, 1000, SCSTART_NOTICKDEF);
+			}
+			return false;
+		}
+
 		if (damage)
 		{
 			if (sc->data[SC_DEEPSLEEP]) {
@@ -1150,15 +1166,11 @@ int64 battle_calc_damage(struct block_list *src,struct block_list *bl,struct Dam
 			damage -= damage * 6 * (1+per) / 100;
 		}
 
-		if ((sce = sc->data[SC_STONEHARDSKIN]) && damage > 0)
-		{
-			if ((flag&(BF_SHORT | BF_WEAPON)) == (BF_SHORT | BF_WEAPON))
-				skill_break_equip(src, EQP_WEAPON, 3000, BCT_SELF);// Need to code something that will lower a monster's attack by 25%. [Rytech]
-
-			sce->val3 -= (int)damage;
-
-			if (sce->val3 <= 0)
-				status_change_end(bl, SC_STONEHARDSKIN, INVALID_TIMER);
+		if (damage > 0 && (sce = tsc->data[SC_STONEHARDSKIN])) {
+			if (src->type == BL_MOB) //using explicit call instead break_equip for duration
+				sc_start(src, SC_STRIPWEAPON, 30, 0, skill_get_time2(RK_STONEHARDSKIN, sce->val1));
+			else if (flag & (BF_WEAPON | BF_SHORT))
+				skill_break_equip(src, EQP_WEAPON, 3000, BCT_SELF);
 		}
 
 		if (src->type == BL_PC && sc->data[SC_GVG_GOLEM]) {
@@ -1190,7 +1202,7 @@ int64 battle_calc_damage(struct block_list *src,struct block_list *bl,struct Dam
 		}
 
 		// Millennium Shield
-		if ( sd && sd->shieldball > 0 && damage > 0 )
+		/*if ( sd && sd->shieldball > 0 && damage > 0 )
 		{
 			sd->shieldball_health-=(int)cap_value(damage, INT_MIN, INT_MAX);
 			damage = 0;
@@ -1200,7 +1212,7 @@ int64 battle_calc_damage(struct block_list *src,struct block_list *bl,struct Dam
 				pc_delshieldball(sd, 1, 0);
 				status_change_start(src, bl, SC_STUN, 10000, 0, 0, 0, 0, 1000, 2);
 			}
-		}
+		}*/
 
 		if ( (sce = sc->data[SC_LIGHTNINGWALK]) && damage > 0 && (flag&BF_WEAPON && flag&BF_LONG) && rnd()%100 < sce->val2 )
 		{
@@ -2663,10 +2675,6 @@ static struct Damage battle_calc_multi_attack(struct Damage wd, struct block_lis
 		if (sd && sd->weapontype1 == W_DAGGER)
 			wd.div_++;
 		break;
-	case RA_AIMEDBOLT:
-		if (tsc && (tsc->data[SC_WUGBITE] || tsc->data[SC_ANKLE] || tsc->data[SC_ELECTRICSHOCKER]))
-			wd.div_ = tstatus->size + 2 + ((rnd() % 100 < 50 - tstatus->size * 10) ? 1 : 0);
-		break;
 	case SC_KO_JYUMONJIKIRI:
 		if (tsc && tsc->data[SC_KO_JYUMONJIKIRI])
 			wd.div_ = wd.div_ * -1;// needs more info
@@ -3106,12 +3114,18 @@ static int battle_calc_attack_skill_ratio(struct Damage wd, struct block_list *s
 		skillratio += 10 * skill_lv;
 		break;
 	case RA_ARROWSTORM:
-		skillratio += 900 + 80 * skill_lv;
+		if (sc && sc->data[SC_FEARBREEZE])
+			skillratio += -100 + 200 + 250 * skill_lv;
+		else
+			skillratio += -100 + 200 + 180 * skill_lv;
 		if (level_effect_bonus == 1)
 			skillratio = skillratio * status_get_base_lv_effect(src) / 100;
 		break;
 	case RA_AIMEDBOLT:
-		skillratio += 400 + 50 * skill_lv;
+		if (sc && sc->data[SC_FEARBREEZE])
+			skillratio += -100 + 800 + 35 * skill_lv;
+		else
+			skillratio += -100 + 500 + 20 * skill_lv;
 		if (level_effect_bonus == 1)
 			skillratio = skillratio * status_get_base_lv_effect(src) / 100;
 		break;
@@ -3939,6 +3953,9 @@ struct Damage battle_calc_attack_plant(struct Damage wd, struct block_list *src,
 	struct status_data *tstatus = status_get_status_data(target);
 	bool attack_hits = is_attack_hitting(wd, src, target, skill_id, skill_lv, false);
 
+	if (skill_id != SN_SHARPSHOOTING && skill_id != RA_ARROWSTORM)
+		status_change_end(src, SC_CAMOUFLAGE, INVALID_TIMER);
+
 	int right_element = battle_get_weapon_element(wd, src, target, skill_id, skill_lv, EQI_HAND_R, wflag);
 	int left_element = battle_get_weapon_element(wd, src, target, skill_id, skill_lv, EQI_HAND_L, wflag);
 
@@ -4148,7 +4165,8 @@ struct Damage battle_calc_weapon_final_atk_modifiers(struct Damage wd, struct bl
 				ATK_ADD(wd.damage, wd.damage2, (sc->data[SC_ENCHANTBLADE]->val1 * 20 + 100) * status_get_lv(src) / 150 + status_get_int(src));
 			}
 		}
-		status_change_end(src, SC_CAMOUFLAGE, INVALID_TIMER);
+		if (skill_id != SN_SHARPSHOOTING && skill_id != RA_ARROWSTORM)
+			status_change_end(src, SC_CAMOUFLAGE, INVALID_TIMER);
 	}
 	switch (skill_id) {
 		case ASC_BREAKER:
@@ -4300,6 +4318,10 @@ void battle_do_reflect(int attack_type, struct Damage *wd, struct block_list* sr
 		rdamage = battle_calc_return_damage(target, src, &damage, wd->flag, skill_id, true);
 		if (rdamage > 0) {
 			struct block_list *d_bl = battle_check_devotion(src);
+			struct status_change* sc = status_get_sc(src);
+
+			if (sc && sc->data[SC_VITALITYACTIVATION])
+				rdamage /= 2;
 
 			if (tsc->data[SC_MAXPAIN]) {
 				tsc->data[SC_MAXPAIN]->val2 = (int)rdamage;
@@ -4576,15 +4598,20 @@ struct Damage battle_calc_magic_attack(struct block_list *src,struct block_list 
 
 	switch (skill_id)
 	{
-		case WL_HELLINFERNO:
-			if (mflag & 8)// 2nd Hit - The shadow damage.
-				s_ele = ELE_DARK;
-			break;
+	case WL_HELLINFERNO:
+		if (mflag & 8)// 2nd Hit - The shadow damage.
+			s_ele = ELE_DARK;
+		break;
 
-		case KO_KAIHOU:
-			if (sd)// Take the element of the charms.
-				s_ele = sd->charmball_type;
-			break;
+	case KO_KAIHOU:
+		if (sd)// Take the element of the charms.
+			s_ele = sd->charmball_type;
+		break;
+
+	case AB_ADORAMUS:
+		if (sc && sc->data[SC_ANCILLA])
+			s_ele = ELE_NEUTRAL;
+		break;
 
 		case SO_PSYCHIC_WAVE:
 			if ( sc )
@@ -5700,38 +5727,28 @@ int64 battle_calc_return_damage(struct block_list* bl, struct block_list *src, i
 			if (rdamage < 1) rdamage = 1;
 		}
 		else if (status_reflect && sc && sc->count) {
-			if (sc->data[SC_LG_REFLECTDAMAGE] && !(skill_get_inf2(skill_id)&INF2_TRAP)) {
-				if (rnd() % 100 <= sc->data[SC_LG_REFLECTDAMAGE]->val1 * 10 + 30) {
-					max_damage = (int64)max_damage * status_get_base_lv_effect(bl) / 100;
-					rdamage = (*dmg) * sc->data[SC_LG_REFLECTDAMAGE]->val2 / 100;
-					if (--(sc->data[SC_LG_REFLECTDAMAGE]->val3) < 1)
-						status_change_end(bl, SC_LG_REFLECTDAMAGE, INVALID_TIMER);
+			if (sc->data[SC_REFLECTSHIELD] && skill_id != WS_CARTTERMINATION) {
+				// Don't reflect non-skill attack if has SC_REFLECTSHIELD from Devotion bonus inheritance
+				if (!skill_id && battle_config.devotion_rdamage_skill_only && sc->data[SC_REFLECTSHIELD]->val4)
+					rdamage = 0;
+				else {
+					rdamage += damage * sc->data[SC_REFLECTSHIELD]->val2 / 100;
+					if (rdamage < 1)
+						rdamage = 1;
 				}
 			}
-			else {
-				if (sc->data[SC_REFLECTSHIELD] && skill_id != WS_CARTTERMINATION) {
-					// Don't reflect non-skill attack if has SC_REFLECTSHIELD from Devotion bonus inheritance
-					if (!skill_id && battle_config.devotion_rdamage_skill_only && sc->data[SC_REFLECTSHIELD]->val4)
-						rdamage = 0;
-					else {
-						rdamage += damage * sc->data[SC_REFLECTSHIELD]->val2 / 100;
-						if (rdamage < 1)
-							rdamage = 1;
-					}
-				}
-
-				if (sc->data[SC_DEATHBOUND] && skill_id != WS_CARTTERMINATION && !(src->type == BL_MOB && status_bl_has_mode(src, MD_STATUS_IMMUNE))) {
-					uint8 dir = map_calc_dir(bl, src->x, src->y),
-						t_dir = unit_getdir(bl);
-
-					if (distance_bl(src, bl) <= 0 || !map_check_dir(dir, t_dir)) {
-						int64 rd1 = 0;
-						rd1 = min(damage, status_get_max_hp(bl)) * sc->data[SC_DEATHBOUND]->val2 / 100; // Amplify damage.
-						*dmg = rd1 * 30 / 100; // Received damage = 30% of amplifly damage.
-						clif_skill_damage(src, bl, gettick(), status_get_amotion(src), 0, -30000, 1, RK_DEATHBOUND, sc->data[SC_DEATHBOUND]->val1, 6);
-						status_change_end(bl, SC_DEATHBOUND, INVALID_TIMER);
-						rdamage += rd1 * 70 / 100; // Target receives 70% of the amplified damage. [Rytech]
-					}
+			
+			if (sc->data[SC_DEATHBOUND] && skill_id != WS_CARTTERMINATION && !(src->type == BL_MOB && status_bl_has_mode(src, MD_STATUS_IMMUNE))) {
+				uint8 dir = map_calc_dir(bl, src->x, src->y),
+					t_dir = unit_getdir(bl);
+				
+				if (distance_bl(src, bl) <= 0 || !map_check_dir(dir, t_dir)) {
+					int64 rd1 = 0;
+					rd1 = min(damage, status_get_max_hp(bl)) * sc->data[SC_DEATHBOUND]->val2 / 100; // Amplify damage.
+					*dmg = rd1 * 30 / 100; // Received damage = 30% of amplifly damage.
+					clif_skill_damage(src, bl, gettick(), status_get_amotion(src), 0, -30000, 1, RK_DEATHBOUND, sc->data[SC_DEATHBOUND]->val1, 6);
+					status_change_end(bl, SC_DEATHBOUND, INVALID_TIMER);
+					rdamage += rd1 * 70 / 100; // Target receives 70% of the amplified damage. [Rytech]
 				}
 			}
 		}
@@ -5743,14 +5760,29 @@ int64 battle_calc_return_damage(struct block_list* bl, struct block_list *src, i
 		}
 	}
 
-	if (sc && sc->data[SC_KYOMU]) // Nullify reflecting ability
-		rdamage = 0;
+	int64 reduce = 0;
 
-	if (sc && sc->data[SC_MAXPAIN]) {
-		rdamage = damage * sc->data[SC_MAXPAIN]->val1 * 10 / 100;
+	if (sc) {
+		if (status_reflect && sc->data[SC_LG_REFLECTDAMAGE]) {
+			reduce += sc->data[SC_LG_REFLECTDAMAGE]->val2;
+		}
+		if (sc->data[SC_KYOMU]) { // Nullify reflecting ability
+			rdamage = 0;
+		}
+		if (sc->data[SC_MAXPAIN]) {
+			rdamage = damage * sc->data[SC_MAXPAIN]->val1 * 10 / 100;
+		}
 	}
 
-	return cap_value(min(rdamage, max_damage), INT_MIN, INT_MAX);
+	if (rdamage > 0) {
+		rdamage -= rdamage * i64min(100, reduce) / 100;
+		rdamage = i64max(rdamage, 1);
+	}
+
+	if (rdamage == 0)
+		return 0; // No reflecting damage calculated.
+	else
+		return cap_value(rdamage, 1, status_get_max_hp(bl));
 }
 
 /**
@@ -5868,7 +5900,7 @@ int battle_damage_area( struct block_list *bl, va_list ap)
 		if (amotion)
 			battle_delay_damage(tick, amotion, src, bl, 0, CR_REFLECTSHIELD, 0, damage, ATK_DEF, 0, true, false);
 		else
-			status_fix_damage(src, bl, damage, 0);
+			battle_damage(src, bl, damage, 0, 0, LG_REFLECTDAMAGE, ATK_DEF, BF_MISC, false, gettick(), false);
 		clif_damage(bl, bl, tick, amotion, dmotion, damage, 1, ATK_BLOCK, 0, false);
 		skill_additional_effect(src, bl, CR_REFLECTSHIELD, 1, BF_WEAPON|BF_SHORT|BF_NORMAL,ATK_DEF, tick);
 		map_freeblock_unlock();
