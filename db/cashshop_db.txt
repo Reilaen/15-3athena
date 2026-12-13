@@ -26,28 +26,20 @@
 //#3 Rental Equipment
 
 //#4 Permanent Equipment
-4,2576,125 // Heroic Backpack
 4,18844,150 // Blue Poring Bubble
-4,2966,225 // RWC 2012 Ring
-4,2968,225 // RWC 2012 Pendant
-4,2589,250 // Fallen Angel Wings
-4,20724,250 // Love Dad Wings
-4,28594,250 // Temporal Ring
-4,5897,250 // Ascendant Crown
-4,5898,250 // Autumn Headband
-4,5899,250 // Black Ribbon
-4,5900,250 // Divine Guard Hat
-4,5901,250 // Focus Beret
-4,5902,250 // Harvester Hat
-4,5903,250 // Dead Man Bandana
-4,5904,250 // Very Normal Hat
-4,5905,250 // Lyrica Hat
-4,5906,250 // Oni Horns
-4,5907,250 // Sea Captain Hat
-4,18791,250 // Shrine Maiden Hat
-4,18793,250 // Magician's Night Cap
-4,18794,250 // Ordinary Black Magician Hat
-4,18795,250 // Night Sparrow Hat
+4,2966,250 // RWC 2012 Ring
+4,2968,250 // RWC 2012 Pendant
+
+4,20586,250 // Costume Loli Ruri's Moon
+4,480221,250 // Costume Ninetail's Tail
+4,420192,250 // Costume Clingy White Fox
+4,420047,250 // Costume Honorable Knight Cloak
+4,19642,250 // Costume: Moonlight Flower Hat
+4,19755,250 // Costume YinYang Earring
+4,401314,250 // Costume White Fox Bamboo Hat
+4,20191,250 // Costume Black Cat Ears Beret
+4,480289,250 // Costume Moonlight Bell
+4,20514,250 // Costume Sword of Thanatos
 
 //#5 Scrolls
 
