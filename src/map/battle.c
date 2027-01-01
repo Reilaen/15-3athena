@@ -7322,6 +7322,7 @@ static const struct _battle_data {
 	{ "mvp_exp_reward_message",             &battle_config.mvp_exp_reward_message,          0,      0,      1,				},
 	{ "attendance_system",					&battle_config.feature_attendance_system,		1,		0,      1,				},
 	{ "attendance_show_window",				&battle_config.attendance_show_window,			1,		0,      1,				},
+	{ "attendance_close",					&battle_config.attendance_close,				0,      0,      1,				},
 	{ "attendance_starttime",				&battle_config.attendance_starttime,			1,      0,      99999999,		},
 	{ "attendance_endtime",					&battle_config.attendance_endtime,				1,      0,      99999999,		},
 	{ "player_baselv_req_skill",            &battle_config.player_baselv_req_skill,         1,      0,      1,              },
@@ -7386,6 +7387,7 @@ static const struct _battle_data {
 	{ "can_damage_skill",                   &battle_config.can_damage_skill,                1,      0,      BL_ALL,			},
 	{ "monster_eye_range_bonus",            &battle_config.mob_eye_range_bonus,             0,      0,      10,				},
 	{ "tarotcard_equal_chance",             &battle_config.tarotcard_equal_chance,          0,      0,      1,				},
+	{ "feature.refineui",                   &battle_config.feature_refineui,                1,      0,      1,				},
 	//Episode System [15peaces]
 	{ "feature.episode",					&battle_config.feature_episode,		           161,    10,      161,            },
 	{ "episode.readdb",						&battle_config.episode_readdb,		           0,		0,      1,              },
@@ -7493,6 +7495,13 @@ void battle_adjust_conf()
 	if (battle_config.feature_achievement) {
 		ShowWarning("conf/battle/feature.conf achievement is enabled but it requires PACKETVER 2015-05-13 or newer, disabling...\n");
 		battle_config.feature_achievement = 0;
+	}
+#endif
+
+#if PACKETVER < 20161012
+	if (battle_config.feature_refineui) {
+		ShowWarning("conf/battle/feature.conf refine UI is enabled but it requires PACKETVER 2016-10-12 or newer, disabling...\n");
+		battle_config.feature_refineui = 0;
 	}
 #endif
 

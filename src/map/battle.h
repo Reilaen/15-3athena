@@ -637,6 +637,7 @@ extern struct Battle_Config
 	int mvp_exp_reward_message;
 	int feature_attendance_system;
 	int attendance_show_window;
+	int attendance_close;
 	int attendance_starttime;
 	int attendance_endtime;
 	int player_baselv_req_skill;
@@ -689,6 +690,7 @@ extern struct Battle_Config
 	int can_damage_skill;
 	int mob_eye_range_bonus;
 	int tarotcard_equal_chance;
+	int feature_refineui;
 	//Episode System [15peaces]
 	int feature_episode;
 	int episode_readdb;

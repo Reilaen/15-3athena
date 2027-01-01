@@ -156,6 +156,9 @@ typedef uint32 t_itemid;
 #define MAX_CLAN 500
 #define MAX_CLANALLIANCE 6
 
+#define MAX_WEAPON_LEVEL 4
+#define MAX_ARMOR_LEVEL 1
+
 // for produce
 #define MIN_ATTRIBUTE 0
 #define MAX_ATTRIBUTE 4
@@ -779,8 +782,7 @@ struct guild {
 
 	unsigned short save_flag; // for TXT saving
 
-	short *instance;
-	unsigned short instances;
+	int instance_id;
 };
 
 struct guild_castle {
@@ -1099,6 +1101,7 @@ struct clan {
 	short max_member, connect_member;
 	struct map_session_data *members[MAX_CLAN];
 	struct clan_alliance alliance[MAX_CLANALLIANCE];
+	int instance_id;
 };
 
 // Race values sent by client for character creation.

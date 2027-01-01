@@ -5,6 +5,51 @@
 // 		- Details.
 //			--More Details.
 //========================================
+12/26/2026
+	r611 [15peaces]
+		*Fixed the menu of the HD refiner and Basta npcs
+		*Some item updates
+			-Fixed huge number of item equip types.
+			-Fixed some trading restrictions.
+			-Some cleaning.
+
+12/26/2026
+	r611 [15peaces]
+		*Added safe-check for weapon/armor level while reading item database.
+		*Fixed the attendance_close battle config worked inverted...
+		*Initial release of the refine UI.
+			-Also adds full support for Blacksmith Blessing.
+
+12/20/2026
+	r610 [15peaces]
+		*Added getinstancevar and setinstancevar to access the variables of a specific instance from everywhere.
+			-Thanks to @Reilaen
+		*Refine overhaul (part 1)
+			-Removed re-roll behavior for enriched ores and replaced it by the official increased chances.
+				--Refine success rates for enriched ores can now be set in refine_enriched_db.txt.
+			-Updated getequippercentrefinery command to support enriched ores chances.
+			-All Refiners now use the costs of the refine_cost_db.txt.
+				--Added Holink and Wagjak values to their own entries in the refine database.
+			-Some misc cleaning & fixing.
+
+12/13/2026
+	r609 [15peaces]
+		*Some item updates.
+			-Added some missing items.
+			-Added missing *_Of_Gray item combos.
+			-Some cleaning.
+		*Changed some Eden Group items to fit pre-renewal calculations.
+		*Corrected use and coords of viewpoint in quests_eclage.txt
+		*Attendance window will now auto-close after reward is claimed as on official servers.
+			-Can be disabled by changing the attendance_close config.
+		*Some changes to instance system.
+			-Renamed the instance owner type to mode.
+			-Switched from a pointer-based instance identification to one using the instance id by also keeping compability to existing instances.
+				--This makes it easier to reason about the code.
+				--Reduces the possibility of errors by not having to handle pointers.
+				--Enhances performance by removing several loops.
+			-Additionally instance support for clans was added.
+
 11/18/2026
 	r608 [15peaces]
 		*Fixed the new char select packets.

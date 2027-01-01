@@ -45,6 +45,10 @@ struct refine_cost {
 };
 
 int status_get_refine_cost(int weapon_lv, int type, bool what);
+int status_get_refine_zeny(int weapon_lv, uint32 nameid);
+enum refine_cost_type status_get_refine_type(int weapon_lv, uint32 nameid);
+int status_get_refine_chance(struct item* it, bool enriched);
+
 
 // Status changes listing. These code are for use by the server. 
 typedef enum sc_type {
@@ -2225,7 +2229,8 @@ extern int current_equip_item_index;
 extern int current_equip_card_id;
 
 extern int percentrefinery[REFINE_TYPE_MAX][MAX_REFINE+1]; //The last slot always has a 0% success chance [Skotlex]
-extern short current_equip_opt_index; 
+extern int percentrefinery_enriched[REFINE_TYPE_MAX][MAX_REFINE + 1];
+extern short current_equip_opt_index;
 
 //Mode definitions to clear up code reading. [Skotlex]
 enum e_mode

@@ -412,6 +412,7 @@ static struct linkdb_node* sleep_db;// int oid -> struct script_state*
  *------------------------------------------*/
 const char* parse_subexpr(const char* p,int limit);
 int run_func(struct script_state *st);
+static int script_instancegetid(const struct script_state* st, const enum e_instance_mode mode);
 
 enum {
 	MF_NOMEMO,	//0
@@ -2539,11 +2540,12 @@ void script_hardcoded_constants(void)
 	export_constant(PCBLOCK_EMOTION);
 	export_constant(PCBLOCK_ALL);
 
-	/* instances */
-	export_constant(IOT_NONE);
-	export_constant(IOT_CHAR);
-	export_constant(IOT_PARTY);
-	export_constant(IOT_GUILD);
+	/* instance modes */
+	export_constant(IM_NONE);
+	export_constant(IM_CHAR);
+	export_constant(IM_PARTY);
+	export_constant(IM_GUILD);
+	export_constant(IM_CLAN);
 
 	/* pet info */
 	export_constant(PETINFO_ID);
@@ -2893,13 +2895,25 @@ void get_val(struct script_state* st, struct script_data* data)
 			}
 			break;
 		case '\'':
-			if( st->instance_id >=0 )
-				data->u.str = (char*)i64db_get(instances[st->instance_id].vars,reference_getuid(data));
+		{
+			DBMap* n = NULL;
+			if (data->ref)
+				n = *data->ref;
+			else {
+				const struct instance_data* idata = &instances[script_instancegetid(st, IM_NONE)];
+
+				if (idata)
+					n = idata->vars;
+			}
+
+			if (n)
+				data->u.str = (char*)i64db_get(n, reference_getuid(data));
 			else {
 				ShowWarning("script:get_val: cannot access instance variable '%s', defaulting to \"\"\n", name);
 				data->u.str = NULL;
 			}
 			break;
+		}
 		default:
 			data->u.str = pc_readglobalreg_str(sd, name);
 			break;
@@ -2957,19 +2971,30 @@ void get_val(struct script_state* st, struct script_data* data)
 				data->u.num = 0;
 			}
 			break;
-		case '\'':
-			if( st->instance_id >=0 )
-				data->u.num = i64db_i64get(instances[st->instance_id].vars, reference_getuid(data));
+		case '\'': 
+		{
+			DBMap* n = NULL;
+			if (data->ref)
+				n = *data->ref;
+			else {
+				const struct instance_data* idata = &instances[script_instancegetid(st, IM_NONE)];
+
+				if (idata)
+					n = idata->vars;
+			}
+
+			if (n)
+				data->u.num = i64db_i64get(n, reference_getuid(data));
 			else {
 				ShowWarning("script:get_val: cannot access instance variable '%s', defaulting to 0\n", name);
 				data->u.num = 0;
 			}
 			break;
+		}
 		default:
 			data->u.num = pc_readglobalreg(sd, name);
 			break;
 		}
-
 	}
 
 	return;
@@ -8466,25 +8491,36 @@ BUILDIN_FUNC(getequipweaponlv)
 }
 
 /*==========================================
- * ëïîıïiê∏òBê¨å˜ó¶
+ * Get the item refine chance (from refine.txt) for item at pos
+ * return (npc)
+ *	x : refine chance
+ *	0 : false (max refine level or unequip..)
+ * getequippercentrefinery(<equipment slot>{,<enriched>,<char_id>})
  *------------------------------------------*/
 BUILDIN_FUNC(getequippercentrefinery)
 {
-	int i=-1,num;
+	int i = -1;
+	bool enriched = false;
 	TBL_PC *sd;
 
-	num=script_getnum(st,2);
-	sd = script_rid2sd(st);
-	if( sd == NULL )
-		return 0;
+	const int num = script_getnum(st, 2);
+	if (script_hasdata(st, 3))
+		enriched = script_getnum(st, 3) != 0;
+	
+	if (!script_charid2sd(4, sd)) {
+		script_pushint(st, 0);
+		return 1;
+	}
 
 	if (equip_index_check(num))
-		i=pc_checkequip(sd, equip_bitmask[num],false);
-	if(i >= 0 && sd->inventory.u.items_inventory[i].nameid && sd->inventory.u.items_inventory[i].refine < MAX_REFINE)
-		script_pushint(st,percentrefinery[itemdb_wlv(sd->inventory.u.items_inventory[i].nameid)][(int)sd->inventory.u.items_inventory[i].refine]);
-	else
-		script_pushint(st,0);
+		i = pc_checkequip(sd, equip_bitmask[num], false);
+	
+	if (i >= 0 && sd->inventory.u.items_inventory[i].nameid && sd->inventory.u.items_inventory[i].refine < MAX_REFINE) {
+		script_pushint(st, status_get_refine_chance(&sd->inventory.u.items_inventory[i], enriched));
+		return 0;
+	}
 
+	script_pushint(st, 0);
 	return 0;
 }
 
@@ -8643,6 +8679,30 @@ BUILDIN_FUNC(downrefitem) {
 	ShowError("buildin_downrefitem: No item equipped at pos %d (CID=%d/AID=%d).\n", pos, sd->status.char_id, sd->status.account_id);
 	script_pushint(st, -1);
 	return 1;
+}
+
+BUILDIN_FUNC(refineui) {
+#if PACKETVER < 20161012
+	ShowError("buildin_refineui: This command requires packet version 2016-10-12 or newer.\n");
+	return SCRIPT_CMD_FAILURE;
+#else
+	struct map_session_data* sd;
+
+	if (!script_charid2sd(2, sd)) {
+		return 1;
+	}
+
+	if (!battle_config.feature_refineui) {
+		ShowError("buildin_refineui: This command is disabled via configuration.\n");
+		return 1;
+	}
+
+	if (!sd->state.refineui_open) {
+		clif_refineui_open(sd);
+	}
+
+	return 0;
+#endif
 }
 
 /**
@@ -19705,43 +19765,107 @@ BUILDIN_FUNC(bg_get_data)
  * Instancing Script Commands
  *------------------------------------------*/
 
+ /**
+  * Returns an Instance ID.
+  * @param st: Script state
+  * @param mode: Instance mode
+  * @return instance ID on success or 0 otherwise
+  */
+int script_instancegetid(const struct script_state* st, const enum e_instance_mode mode) {
+	int instance_id = -1;
+
+	if (mode == IM_NONE) {
+		const struct npc_data* nd = map_id2nd(st->oid);
+
+		if (nd && nd->instance_id >= 0)
+			instance_id = nd->instance_id;
+	}
+	else {
+		const struct map_session_data* sd = map_id2sd(st->rid);
+
+		if (sd) {
+			switch (mode) {
+			case IM_CHAR:
+				if (sd->instance_id >= 0)
+					instance_id = sd->instance_id;
+				break;
+			case IM_PARTY: {
+				struct party_data* pd = party_search(sd->status.party_id);
+
+				if (pd && pd->instance_id >= 0)
+					instance_id = pd->instance_id;
+			}
+						 break;
+			case IM_GUILD: {
+				const struct guild* gd = guild_search(sd->status.guild_id);
+
+				if (gd && gd->instance_id >= 0)
+					instance_id = gd->instance_id;
+			}
+						 break;
+			case IM_CLAN: {
+				const struct clan* cd = clan_search(sd->status.clan_id);
+
+				if (cd && cd->instance_id >= 0)
+					instance_id = cd->instance_id;
+			}
+						break;
+			default: // Unsupported type
+				break;
+			}
+		}
+	}
+
+	return instance_id;
+}
+
 BUILDIN_FUNC(instance_create)
 {
-	const char *name;
-	int owner_id, res;
-	int type = IOT_PARTY;
+	enum e_instance_mode mode = IM_PARTY;
+	int32 owner_id = 0;
 
-	name = script_getstr(st, 2);
-	owner_id = script_getnum(st, 3);
 	if (script_hasdata(st, 4)) {
-		type = script_getnum(st, 4);
-		if (type < IOT_NONE || type >= IOT_MAX) {
-			ShowError("buildin_instance_create: unknown instance type %d for '%s'\n", type, name);
-			return true;
+		mode = (enum e_instance_mode)script_getnum(st, 4);
+
+		if (mode < IM_NONE || mode >= IM_MAX) {
+			ShowError("buildin_instance_create: Unknown instance mode %d for '%s'\n", mode, script_getstr(st, 2));
+			return 1;
 		}
 	}
 
-	res = instance_create(owner_id, name, (enum instance_owner_type) type);
-	if (res == -4) { // Already exists 
-		script_pushint(st, -1);
-		return 0;
-	}
-	else if( res < 0 )
-	{
-		const char *err;
-		switch(res)
-		{
-		case -3: err = "No free instances"; break;
-		case -2: err = "Invalid party ID"; break;
-		case -1: err = "Invalid type"; break;
-		default: err = "Unknown"; break;
+	if (script_hasdata(st, 3))
+		owner_id = script_getnum(st, 3);
+	else {
+		const struct map_session_data* sd = NULL;
+
+		switch (mode) {
+		case IM_NONE:
+			owner_id = st->oid;
+			break;
+		case IM_CHAR:
+			if ((sd = script_rid2sd(st)))
+				owner_id = sd->status.char_id;
+			break;
+		case IM_PARTY:
+			if ((sd = script_rid2sd(st)))
+				owner_id = sd->status.party_id;
+			break;
+		case IM_GUILD:
+			if ((sd = script_rid2sd(st)))
+				owner_id = sd->status.guild_id;
+			break;
+		case IM_CLAN:
+			if ((sd = script_rid2sd(st)))
+				owner_id = sd->status.clan_id;
+			break;
+		default:
+			ShowError("buildin_instance_create: Invalid instance mode (instance name: %s)\n", script_getstr(st, 2));
+			return 1;
 		}
-		ShowError("buildin_instance_create: %s [%d].\n", err, res);
-		script_pushint(st, -2);
-		return 0;
 	}
 	
-	script_pushint(st, res);
+	script_pushint(st, instance_create(owner_id, script_getstr(st, 2), mode));
+
 	return 0;
 }
 
@@ -19828,7 +19952,19 @@ BUILDIN_FUNC(instance_attach)
 
 BUILDIN_FUNC(instance_id)
 {
-	script_pushint(st, st->instance_id);
+	int mode = IM_NONE;
+
+	if (script_hasdata(st, 2)) {
+		mode = script_getnum(st, 2);
+
+		if (mode <= IM_NONE || mode >= IM_MAX) {
+			ShowError("buildin_instance_id: Unknown instance mode %d.\n", mode);
+			script_pushint(st, 0);
+			return 0;
+		}
+	}
+
+	script_pushint(st, script_instancegetid(st, (enum e_instance_mode)mode));
 	return 0;
 }
 
@@ -19931,11 +20067,10 @@ BUILDIN_FUNC(instance_npcname)
 BUILDIN_FUNC(has_instance)
 {
 	struct map_session_data *sd;
- 	const char *str;
 	int m;
 	int instance_id = -1;
  
- 	str = script_getstr(st, 2);
+	const char* str = script_getstr(st, 2);
 
 	if ((m = map_mapname2mapid(str)) < 0) {
 		script_pushconststr(st, "");
@@ -19948,48 +20083,135 @@ BUILDIN_FUNC(has_instance)
 		instance_id = st->instance_id;
 	else if ((sd = script_rid2sd(st)) != NULL) {
 		struct party_data *p;
-		int i = 0, j = 0;
-		if (sd->instances) {
-			for (i = 0; i < sd->instances; i++) {
-				if (sd->instance[i] >= 0) {
-					ARR_FIND(0, instances[sd->instance[i]].num_map, j, map[instances[sd->instance[i]].map[j]].instance_src_map == m);
-					if (j != instances[sd->instance[i]].num_map)
-						break;
-				}
-			}
-			if (i != sd->instances)
-				instance_id = sd->instance[i];
+		if (sd->instance_id >= 0) {
+			instance_id = sd->instance_id;
 		}
-		if (instance_id == -1 && sd->status.party_id && (p = party_search(sd->status.party_id)) && p->instances) {
-			for (i = 0; i < p->instances; i++) {
-				if (p->instance[i] >= 0) {
-					ARR_FIND(0, instances[p->instance[i]].num_map, j, map[instances[p->instance[i]].map[j]].instance_src_map == m);
-					if (j != instances[p->instance[i]].num_map)
-						break;
-				}
-			}
-			if (i != p->instances)
-				instance_id = p->instance[i];
+
+		if (instance_id == -1 && sd->status.party_id && ((p = party_search(sd->status.party_id))) && p->instance_id >= 0) {
+			instance_id = p->instance_id;
 		}
-		if (instance_id == -1 && sd->guild && sd->guild->instances) {
-			for (i = 0; i < sd->guild->instances; i++) {
-				if (sd->guild->instance[i] >= 0) {
-					ARR_FIND(0, instances[sd->guild->instance[i]].num_map, j, map[instances[sd->guild->instance[i]].map[j]].instance_src_map == m);
-					if (j != instances[sd->guild->instance[i]].num_map)
-						break;
-				}
-			}
-			if (i != sd->guild->instances)
-				instance_id = sd->guild->instance[i];
+
+		if (instance_id == -1 && sd->guild && sd->guild->instance_id >= 0) {
+			instance_id = sd->guild->instance_id;
+		}
+
+		if (instance_id == -1 && sd->clan && sd->clan->instance_id >= 0) {
+			instance_id = sd->clan->instance_id;
 		}
 	}
 
-	if (!instance_is_valid(instance_id) || (m = instance_map2imap(m, instance_id)) < 0) {
+	if ((m = instance_map2imap(m, instance_id)) < 0) {
 		script_pushconststr(st, "");
 		return 0;
 	}
 
 	script_pushconststr(st, map[m].name);
+	return 0;
+}
+
+/// Returns a reference to a variable of the specific instance ID.
+/// Returns 0 if an error occurs.
+///
+/// getinstancevar(<variable>, <instance ID>) -> <reference>
+BUILDIN_FUNC(getinstancevar) {
+	struct script_data* data = script_getdata(st, 2);
+
+	if (!data_isreference(data)) {
+		ShowError("buildin_getinstancevar: %s is not a variable.\n", script_getstr(st, 2));
+		script_reportdata(data);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	const char* name = reference_getname(data);
+
+	if (*name != '\'') {
+		ShowError("buildin_getinstancevar: Invalid scope. %s is not an instance variable.\n", name);
+		script_reportdata(data);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	const int instance_id = script_getnum(st, 3);
+
+	if (instance_id < 0) {
+		ShowError("buildin_getinstancevar: Invalid instance ID %d.\n", instance_id);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	struct instance_data* im = &instances[instance_id];
+
+	if (im->state != INSTANCE_BUSY) {
+		ShowError("buildin_getinstancevar: Unknown instance ID %d.\n", instance_id);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	if (!im->vars)
+		im->vars = i64db_alloc(DB_OPT_RELEASE_DATA);
+
+	push_val2(st->stack, C_NAME, reference_getuid(data), &im->vars);
+	return 0;
+}
+
+/// Sets the value of an instance variable.
+///
+/// setinstancevar(<variable>,<value>,<instance ID>)
+BUILDIN_FUNC(setinstancevar)
+{
+	const char* command = script_getfuncname(st);
+	struct script_data* data = script_getdata(st, 2);
+
+	if (!data_isreference(data)) {
+		ShowError("buildin_%s: %s is not a variable.\n", command, script_getstr(st, 2));
+		script_reportdata(data);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	const char* name = reference_getname(data);
+
+	if (*name != '\'') {
+		ShowError("buildin_%s: Invalid scope. %s is not an instance variable.\n", command, name);
+		script_reportdata(data);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	const int instance_id = script_getnum(st, 4);
+
+	if (instance_id < 0) {
+		ShowError("buildin_%s: Invalid instance ID %d.\n", command, instance_id);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	struct instance_data* im = &instances[instance_id];
+
+	if (im->state != INSTANCE_BUSY) {
+		ShowError("buildin_%s: Unknown instance ID %d.\n", command, instance_id);
+		script_pushnil(st);
+		st->state = END;
+		return 1;
+	}
+
+	script_pushcopy(st, 2);
+
+	struct map_session_data* sd = NULL;
+
+	if (is_string_variable(name))
+		set_reg(st, sd, reference_getuid(data), name, script_getstr(st, 3), &im->vars);
+	else
+		set_reg(st, sd, reference_getuid(data), name, (void*)(intptr_t)script_getnum(st, 3), &im->vars);
+
 	return 0;
 }
 
@@ -22411,10 +22633,11 @@ struct script_function buildin_func[] = {
 	BUILDIN_DEF(getequipisenableref,"i"),
 	BUILDIN_DEF(getequiprefinerycnt,"i"),
 	BUILDIN_DEF(getequipweaponlv,"i"),
-	BUILDIN_DEF(getequippercentrefinery,"i"),
+	BUILDIN_DEF(getequippercentrefinery,"i??"),
 	BUILDIN_DEF(successrefitem,"i?"),
 	BUILDIN_DEF(failedrefitem,"i"),
 	BUILDIN_DEF(downrefitem,"i?"),
+	BUILDIN_DEF(refineui, "?"),
 	BUILDIN_DEF(delequip,"i?"),
 	BUILDIN_DEF(breakequip, "i?"),
 	BUILDIN_DEF(statusup,"i"),
@@ -22773,17 +22996,19 @@ struct script_function buildin_func[] = {
 	BUILDIN_DEF(bg_getareausers,"isiiii"),
 	BUILDIN_DEF(bg_updatescore,"sii"),
 	// Instancing
-	BUILDIN_DEF(instance_create,"si?"),
+	BUILDIN_DEF(instance_create,"s??"),
 	BUILDIN_DEF(instance_destroy,"?"),
 	BUILDIN_DEF(instance_attachmap,"si??"),
 	BUILDIN_DEF(instance_detachmap,"s?"),
 	BUILDIN_DEF(instance_attach,"i"),
-	BUILDIN_DEF(instance_id,""),
+	BUILDIN_DEF(instance_id,"?"),
 	BUILDIN_DEF(instance_set_timeout,"ii?"),
 	BUILDIN_DEF(instance_init,"i"),
 	BUILDIN_DEF(instance_announce,"isi?????"),
 	BUILDIN_DEF(instance_npcname,"s?"),
 	BUILDIN_DEF(has_instance,"s?"),
+	BUILDIN_DEF(getinstancevar, "ri"),
+	BUILDIN_DEF(setinstancevar, "rvi"),
 	BUILDIN_DEF(instance_warpall,"sii?"),
 	BUILDIN_DEF(instance_check_party,"i???"),
 	BUILDIN_DEF(instance_mapname,"s?"),

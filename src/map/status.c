@@ -48,6 +48,7 @@ enum e_regen
 
 static int refinebonus[MAX_REFINE_BONUS][3];	// 精錬ボーナステーブル(refine_db.txt)
 int percentrefinery[REFINE_TYPE_MAX][MAX_REFINE+1];	// 精錬成功率(refine_db.txt)
+int percentrefinery_enriched[REFINE_TYPE_MAX][MAX_REFINE+1]; // (refine_enriched_db.txt)
 static int atkmods[3][MAX_WEAPON_TYPE];	// 武器ATKサイズ修正(size_fix.txt)
 
 // TODO: rewrite refine system later to use this struct... [15peaces]
@@ -14092,6 +14093,31 @@ int status_get_refine_cost(int weapon_lv, int type, bool what) {
 	return what ? refine_info[weapon_lv].cost[type].zeny : refine_info[weapon_lv].cost[type].nameid;
 }
 
+// Get the zeny cost depending on equip level & catalyst item
+int status_get_refine_zeny(int weapon_lv, uint32 nameid) {
+	for (int i = 0; i < REFINE_COST_MAX; i++) {
+		if (refine_info[weapon_lv].cost[i].nameid == nameid)
+			return(refine_info[weapon_lv].cost[i].zeny);
+	}
+	return 0;
+}
+
+// Get the refine type depending on equip level & catalyst item
+enum refine_cost_type status_get_refine_type(int weapon_lv, uint32 nameid) {
+	for (int i = 0; i < REFINE_COST_MAX; i++) {
+		if (refine_info[weapon_lv].cost[i].nameid == nameid)
+			return((enum refine_cost_type)i);
+	}
+	return -1;
+}
+
+int status_get_refine_chance(struct item* it, bool enriched) {
+	if (!enriched) {
+		return percentrefinery[itemdb_wlv(it->nameid)][(int)it->refine];
+	}
+	return percentrefinery_enriched[itemdb_wlv(it->nameid)][(int)it->refine];
+}
+
 /*==========================================
  * Read status_disabled.txt file
  * @param str: Fields passed from sv_readdb
@@ -14147,6 +14173,13 @@ static bool status_readdb_refine(char* fields[], int columns, int current)
 	for(i = 0; i < MAX_REFINE; i++)
 	{
 		percentrefinery[current][i] = atoi(fields[3+i]);
+	}
+	return true;
+}
+
+static bool status_readdb_refine_enriched(char* fields[], int columns, const int current) {
+	for (int i = 0; i < MAX_REFINE; i++) {
+		percentrefinery_enriched[current][i] = atoi(fields[i]);
 	}
 	return true;
 }
@@ -14273,14 +14306,21 @@ int status_readdb(void)
 		refinebonus[i][2]=10;  // safe limit
 	}
 
+	// refine_enriched_db.txt
+	for (i = 0; i < ARRAYLENGTH(percentrefinery_enriched); i++) {
+		for (j = 0; j < MAX_REFINE; j++)
+			percentrefinery_enriched[i][j] = 100;
+	}
+
 	// read databases
 	//
 
 	status_readdb_attrfix(db_path);
- 	sv_readdb(db_path, "status_disabled.txt", ',', 2,                 2,                  -1,                           &status_readdb_status_disabled); 
-	sv_readdb(db_path, "size_fix.txt",        ',', MAX_WEAPON_TYPE,   MAX_WEAPON_TYPE,    ARRAYLENGTH(atkmods),         &status_readdb_sizefix);
-	sv_readdb(db_path, "refine_db.txt",       ',', 3+MAX_REFINE+1,    3+MAX_REFINE+1,     ARRAYLENGTH(percentrefinery), &status_readdb_refine);
-	sv_readdb(db_path, "refine_cost_db.txt",  ',', 4,                 4,                  -1,                           &status_readdb_refine_cost);
+ 	sv_readdb(db_path, "status_disabled.txt",    ',', 2,                 2,                  -1,                                    &status_readdb_status_disabled); 
+	sv_readdb(db_path, "size_fix.txt",           ',', MAX_WEAPON_TYPE,   MAX_WEAPON_TYPE,    ARRAYLENGTH(atkmods),                  &status_readdb_sizefix);
+	sv_readdb(db_path, "refine_db.txt",          ',', 3+MAX_REFINE+1,    3+MAX_REFINE+1,     ARRAYLENGTH(percentrefinery),          &status_readdb_refine);
+	sv_readdb(db_path, "refine_enriched_db.txt", ',', MAX_REFINE+1,      MAX_REFINE+1,       ARRAYLENGTH(percentrefinery_enriched), &status_readdb_refine_enriched);
+	sv_readdb(db_path, "refine_cost_db.txt",     ',', 4,                 4,                  -1,                                    &status_readdb_refine_cost);
 
 	return 0;
 }

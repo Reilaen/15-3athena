@@ -2776,13 +2776,17 @@ Or for the left hand, cause it can hold a weapon or a shield:
 
 ---------------------------------------
 
-*getequippercentrefinery(<equipment slot>)
+*getequippercentrefinery(<equipment slot>{,<enriched>,<char_id>})
 
 This function calculates and returns the percent value chance to successfully 
 refine the item found in the specified equipment slot of the invoking character 
 by +1. There is no actual formula, the success rate for a given weapon level of
 a certain refine level is found in the db/refine_db.txt file. For a list of
 equipment slots see 'getequipid'.
+
+If enriched parameter is set to true, chance to successfully refine the item with
+enriched material is returned instead. The success rates for these can be found 
+in the db/refine_enriched_db.txt file.
 
 These values can be displayed for the player to see, or used to calculate the 
 random change of a refine succeeding or failing and then going through with it 
@@ -2804,8 +2808,8 @@ Valid cost types are:
 REFINE_COST_NORMAL     - For normal refining
 REFINE_COST_OVER10     - For refining over +10
 REFINE_COST_HD         - For refining with HD ores
-REFINE_COST_ENRICHED   - For refining with enriched ores
 REFINE_COST_OVER10_HD  - For refining over +10 with HD ores
+REFINE_COST_ENRICHED   - For refining with enriched ores
 
 This function will return required cost for refining based on <information> argument.
 
@@ -2815,7 +2819,15 @@ REFINE_ZENY_COST       - Zeny
 REFINE_MATERIAL_ID     - Material Item ID
 
 This function will return -1 on failure. The function fails if the cost type
-is invalid or if there is no item in the equipment slot. 
+is invalid or if there is no item in the equipment slot.
+
+---------------------------------------
+
+*refineui({<char id>})
+
+Opens the refine UI for the attached player or the given character id.
+
+This feature requires 2016-10-12aRagexeRE or newer.
 
 ---------------------------------------
 
@@ -8334,30 +8346,26 @@ This command will open a book item at the specified page.
 ========================
 ---------------------------------------
 
-*instance_create("<instance_name>", <owner_id>{, <owner_type>})
+*instance_create("<instance name>"{,<owner id>{,<mode>}});
 
-Creates an instance using the name "<instance_name>" for the <owner_id> of
-<owner_type> (when not provided, defaults to IOT_PARTY). Most instance_*
-commands are used in conjunction with this command and depend on the
-ID this command returns.
+Creates an instance for the <owner id> of <mode>. Upon success,
+the command generates a unique instance ID, duplicates all listed maps and NPCs,
+sets the alive time, and triggers the "OnInstanceInit" label in all NPCs inside
+the instance.
 
-Valid <owner_type> values:
-- IOT_NONE  (0) - <owner_id> can be any arbitrary number.
-- IOT_CHAR  (1) - <owner_id> is account ID.
-- IOT_PARTY (2) - <owner_id> is party ID.
-- IOT_GUILD (3) - <owner_id> is guild ID.
+Instance Mode options:
+ IM_NONE: Attached to no one.
+ IM_CHAR: Attached to a single character.
+ IM_PARTY: Attached to a party (default instance mode).
+ IM_GUILD: Attached to a guild.
+ IM_CLAN: Attached to a clan.
 
-Example: 
-	// Store the Party ID of the invoking character.
-	set .@party_id, getcharid(1);
-	// Attempt to create an instance using that party ID.
-	set .@id, instance_create("Endless Tower", .@party_id);
-	if (.@id == -1) { // Party ID is in use by another instance.
-		...
-	}
-	else (.@id < 0) { // Unspecified error while queuing instance.
-		...
-	}
+The command returns the instance ID upon success, and these values upon failure:
+ -1: Invalid type.
+ -2: Character/Party/Guild/Clan not found.
+ -3: Instance already exists.
+ -4: No free instances (MAX_INSTANCE exceeded).
+
 ---------------------------------------
 
 *instance_destroy({<instance id>})
@@ -8431,9 +8439,28 @@ Returns name of the instanced map on success, otherwise an empty string.
 
 ---------------------------------------
 
-*instance_id()
+*instance_id({<instance mode>})
 
-Retrieves the instance id of the script it is being run on.
+Returns the unique instance ID of the given mode.
+
+By default (no parameter given) the command returns the instance ID from the attached NPC.
+If <instance mode> is provided the instance ID of the currently attached player is returned.
+If that fails, the function will return -1.
+
+Please note that the command always requires the parameter <instance mode> to get the instance ID of an attached player!
+
+Instance Mode options:
+ IM_CHAR:	Attached to character.
+ IM_PARTY:	Attached to character's party.
+ IM_GUILD:	Attached to character's guild.
+ IM_CLAN:	Attached to character's clan.
+
+Examples:
+	// Example with an attached player :
+	npctalk "The current instance ID (mode party) from the attached player is : " + instance_id(IM_PARTY);
+
+	// Example with an attached NPC on an instance map :
+	npctalk "The current instance ID from the attached NPC is : " + instance_id();
 
 ---------------------------------------
 
@@ -8506,6 +8533,35 @@ Returns the unique name of the instanced map. If no instance ID is specified,
 the instance the script is attached to is used. If the script is not attached to
 an instance, the instance of the currently attached player's party is used. If
 that fails, the command returns an empty string instead.
+
+---------------------------------------
+
+*getinstancevar(<variable>,<instance id>);
+
+Returns a reference to an instance variable (' prefix) of the specific instance ID.
+This can only be used to get ' variables.
+
+Examples:
+	// This will set the .@s variable to the value of 'var variable of the specific instance ID.
+	set .@s, getinstancevar('var, instance_id(IM_PARTY));
+
+	// This will set the 'var variable of the specific instance ID to 1.
+	set getinstancevar('var, instance_id(IM_GUILD)), 1;
+
+---------------------------------------
+
+*setinstancevar(<variable>,<value>,<instance id>);
+
+This command will set an instance variable to the value that the expression results in.
+See 'set' command for more information.
+
+Returns the variable reference.
+
+Examples:
+	// This will set the 'var variable of the specific instance ID to 9.
+	setinstancevar('var, 9, instance_id(IM_GUILD));
+
+---------------------------------------
 
 =========================
 |8.- Quest Log commands.|
