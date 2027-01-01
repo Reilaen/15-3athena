@@ -19,11 +19,11 @@ mes "[Reward Shop]";
 mes (#lang) ? "Willkommen, " + strcharinfo(0) + "!" : "Welcome " + strcharinfo(0) + "!";
 mes "";
 mes (#lang) ? "Hier kannst du deine Vote- und Donatebelohnungen abholen." : "Here you can get your rewards for Voting and donating for nyanRO!";
-mes (#lang) ? "Außerdem kannst du auch deine Eventbelohnungen abholen!" : "You can get Event rewards, too!";
+mes (#lang) ? "Auï¿½erdem kannst du auch deine Eventbelohnungen abholen!" : "You can get Event rewards, too!";
 mes "^00FF00____________________________^000000";
 mes (#lang) ? "Du hast gerade ^ff0000" + @NyanPoints + " NyanPoints^000000 und ^ff0000" + @EventPoints + " EventPoints^000000." : "You currently have ^ff0000" + @NyanPoints + " NyanPoints^000000 and ^ff0000" + @EventPoints + " EventPoints^000000.";
 mes "^00FF00____________________________^000000";
-mes (#lang) ? "Welchen Shop möchtest du dir ansehen?" : "So, which shop would you like to look at?";
+mes (#lang) ? "Welchen Shop mï¿½chtest du dir ansehen?" : "So, which shop would you like to look at?";
 next;
 // Menu Selection
 select("Event Rewards","Soul Crystals","NyanPoints -> NyanCoins");
@@ -47,7 +47,7 @@ function	ShopSettings	{
 	switch( getarg(0) ){
 		Case 1:
 			set @Currency$,"@EventPoints";
-			setarray @ItemLists[0],7619,7620,6240,6241,6225,6226,13610,13611,16393,16395,16258,16259,6635,12210,12208,14592,2576,5897,5898,5899,5900,5901,5902,5903,5904,5905,5906,5907,18791,18793,18794,18795,2589,20724,28594;
+			setarray @ItemLists[0],7620,7619,6240,6241,6226,6225,13610,13611,16393,16395,16258,16259,6635,12210,12208,14592,2576,5897,5898,5899,5900,5901,5902,5903,5904,5905,5906,5907,18791,18793,18794,18795,2589,20724,28594;
 			setarray @ItemCost[0],25,25,25,25,25,25,100,100,100,100,100,100,250,50,50,50,125,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250,250;
 			break;
 		Case 2:
@@ -135,9 +135,9 @@ function	UpdateTables	{
 
 function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 	mes "[Reward Shop]";
-	mes (#lang) ? "Du möchtest ein paar deiner " + countitem(7849) + " Soul Crystals eintauschen?" : "You want to exchange some of your " + countitem(7849) + " Soul Crystals?";
+	mes (#lang) ? "Du mï¿½chtest ein paar deiner " + countitem(7849) + " Soul Crystals eintauschen?" : "You want to exchange some of your " + countitem(7849) + " Soul Crystals?";
 	next;
-	set .@menu,select((#lang) ? "EventPoints aus Soul Crystals" : "Get EventPoints from Soul Crystals",(#lang) ? "Zufällige Items" : "Get Random Items",( getgmlevel() < 60 )?"":"^FF0000[GM]^000000Manage Bonus");
+	set .@menu,select((#lang) ? "EventPoints aus Soul Crystals" : "Get EventPoints from Soul Crystals",(#lang) ? "Zufï¿½llige Items" : "Get Random Items",( getgmlevel() < 60 )?"":"^FF0000[GM]^000000Manage Bonus");
 
 	switch(.@menu){
 		Case 1:
@@ -147,7 +147,7 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 			setarray .@Reward[0]  ,2, 5,12,30, 70,110,150,420;
 
 			mes "[Reward Shop]";
-			mes (#lang) ? "Wieviele Soul Crystals möchtest du eintauschen?" : "How many Soul Crystals do you want to exchange?";
+			mes (#lang) ? "Wieviele Soul Crystals mï¿½chtest du eintauschen?" : "How many Soul Crystals do you want to exchange?";
 			mes (#lang) ? "Hinweis: Der aktuelle Bonus Multiplikator ist: " + .CrystalBonus : "Note: The current Bonus Reward Multiplier is: " + .CrystalBonus;
 			next;
 			set .@menu$,(#lang) ? "Abbrechen:" : "Cancel:";
@@ -162,7 +162,7 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 			switch(.@j){
 				case -1:
 					mes "[Reward Shop]";
-					mes (#lang) ? "Vielen Dank für deinen Besuch." : "Thank you for coming.";
+					mes (#lang) ? "Vielen Dank fï¿½r deinen Besuch." : "Thank you for coming.";
 					close;
 				default:
 					set .@cry,.@Crystals[.@j];
@@ -172,7 +172,7 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 
 			if (countitem(7849) >= .@cry){
 				mes "[Reward Shop]";
-				mes (#lang) ? "Du möchtest " + .@ep + " EventPoints für " + .@cry + " Soul Crystals haben?" : "You want to purchase " + .@ep + " EventPoints for " + .@cry + " Soul Crystals?";
+				mes (#lang) ? "Du mï¿½chtest " + .@ep + " EventPoints fï¿½r " + .@cry + " Soul Crystals haben?" : "You want to purchase " + .@ep + " EventPoints for " + .@cry + " Soul Crystals?";
 				next;
 				switch(select((#lang) ? "Ja:Nein" : "Yes:No")){
 					Case 1:
@@ -181,19 +181,19 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 						delitem 7849,.@cry;
 						set @EventPoints,@EventPoints + .@ep;
 						mes "[Reward Shop]";
-						mes (#lang) ? "Wie du möchtest." : "Here you go.";
+						mes (#lang) ? "Wie du mï¿½chtest." : "Here you go.";
 						close2;
 						UpdateTables();
 						ClearData();
 						end;
 					default:
 						mes "[Reward Shop]";
-						mes (#lang) ? "Vielen Dank für deinen Besuch." : "Thank you for coming.";
+						mes (#lang) ? "Vielen Dank fï¿½r deinen Besuch." : "Thank you for coming.";
 						close;
 				}
 			}else{
 				mes "[Reward Shop]";
-				mes (#lang) ? "Dafür brauchst du mehr Soul Crystals." : "You'll need more Soul Crystals for this.";
+				mes (#lang) ? "Dafï¿½r brauchst du mehr Soul Crystals." : "You'll need more Soul Crystals for this.";
 				close;
 			}
 			break;
@@ -201,7 +201,7 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 			setarray .@Crystals[0],1,5,10,20;
 
 			mes "[Reward Shop]";
-			mes (#lang) ? "Wieviele Soul Crystals möchtest du investieren?" : "How many Soul Crystals do you want to invest?";
+			mes (#lang) ? "Wieviele Soul Crystals mï¿½chtest du investieren?" : "How many Soul Crystals do you want to invest?";
 			mes (#lang) ? "Hinweis: Es gibt unterschiedliche Items, je nach dem wieviele Soul Crystals du investierst." : "Note: There are different items depending on what you want to invest.";
 			next;
 			set .@menu$,(#lang) ? "Abbrechen:" : "Cancel:";
@@ -217,7 +217,7 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 			switch(.@j){
 				Case -1:
 					mes "[Reward Shop]";
-					mes (#lang) ? "Vielen Dank für deinen Besuch." : "Thank you for coming.";
+					mes (#lang) ? "Vielen Dank fï¿½r deinen Besuch." : "Thank you for coming.";
 					close;
 				case 0: // 1 Crystal:
 					setarray .@items[0],984,985,12207,12202,12204,12205,12206,12203,7619,7620,12016,14586;
@@ -259,23 +259,23 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 
 			if (countitem(7849) >= .@cry){
 				mes "[Reward Shop]";
-				mes (#lang) ? "Du möchtest ein zufälliges Item(-set) für " + .@cry + " Soul Crystals?" : "You want to purchase a random item (-set) for " + .@cry + " Soul Crystals?";
+				mes (#lang) ? "Du mï¿½chtest ein zufï¿½lliges Item(-set) fï¿½r " + .@cry + " Soul Crystals?" : "You want to purchase a random item (-set) for " + .@cry + " Soul Crystals?";
 				next;
 				switch(select((#lang) ? "Ja:Nein" : "Yes:No")){
 					Case 1:
 						delitem 7849,.@cry;
 						getitem .@item,.@amount;
 						mes "[Reward Shop]";
-						mes (#lang) ? "Wie du möchtest." : "Here you go.";
+						mes (#lang) ? "Wie du mï¿½chtest." : "Here you go.";
 						close;
 					default:
 						mes "[Reward Shop]";
-						mes (#lang) ? "Vielen Dank für deinen Besuch." : "Thank you for coming.";
+						mes (#lang) ? "Vielen Dank fï¿½r deinen Besuch." : "Thank you for coming.";
 						close;
 				}
 			}else{
 				mes "[Reward Shop]";
-				mes (#lang) ? "Dafür brauchst du mehr Soul Crystals." : "You'll need more Soul Crystals for this.";
+				mes (#lang) ? "Dafï¿½r brauchst du mehr Soul Crystals." : "You'll need more Soul Crystals for this.";
 				close;
 			}
 		Case 3:
@@ -303,14 +303,14 @@ function	SoulCrystals	{ //Soul Crystal Exchange sub-system
 
 function	CashExchange	{ //Cash Points Exchange sub-system
 	mes "[Reward Shop]";
-	mes (#lang) ? "Du möchtest ein paar deiner " + @NyanPoints + " NyanPoints in NyanCoins umtauschen?" : "You want to exchange some of your " + @NyanPoints + " NyanPoints to NyanCoins?";
+	mes (#lang) ? "Du mï¿½chtest ein paar deiner " + @NyanPoints + " NyanPoints in NyanCoins umtauschen?" : "You want to exchange some of your " + @NyanPoints + " NyanPoints to NyanCoins?";
 	next;
 	set .@menu,select((#lang) ? "Ja, bitte" : "Yes, please",(#lang) ? "Nein" : "No");
 
 	switch(.@menu){
 		Case 1:
 			mes "[Reward Shop]";
-			mes (#lang) ? "Wieviele NyanPoints möchtest du eintauschen?" : "How many NyanPoints do you want to exchange?";
+			mes (#lang) ? "Wieviele NyanPoints mï¿½chtest du eintauschen?" : "How many NyanPoints do you want to exchange?";
 			mes (#lang) ? "Hinweis: Der Umrechnungskurs ist 1:1." : "Note: The exchange course is 1:1.";
 			next;
 			input .@inp;
@@ -319,7 +319,7 @@ function	CashExchange	{ //Cash Points Exchange sub-system
 
 			if(.@inp > @NyanPoints){
 				mes "[Reward Shop]";
-				mes (#lang) ? "Dafür brauchst du mehr NyanPoints." : "You'll need more NyanPoints for this.";
+				mes (#lang) ? "Dafï¿½r brauchst du mehr NyanPoints." : "You'll need more NyanPoints for this.";
 				close;
 			}
 
@@ -336,7 +336,7 @@ function	CashExchange	{ //Cash Points Exchange sub-system
 			end;
 		Case 2:
 			mes "[Reward Shop]";
-			mes (#lang) ? "Vielen Dank für deinen Besuch." : "Thank you for coming.";
+			mes (#lang) ? "Vielen Dank fï¿½r deinen Besuch." : "Thank you for coming.";
 			close;
 		default:
 			ErrorNotice( "Invalid Menu Selection for Soul Crystal Menu "+@menu+"." );
